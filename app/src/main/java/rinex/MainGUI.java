@@ -70,7 +70,7 @@ public class MainGUI extends JFrame {
         setLocationRelativeTo(null);
 
         // Set window icon
-        java.net.URL iconURL = getClass().getResource("/icon.png");
+        java.net.URL iconURL = getClass().getResource("/psiaki_hip.png");
         if (iconURL != null) {
             setIconImage(new javax.swing.ImageIcon(iconURL).getImage());
         }
