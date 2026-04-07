@@ -1,12 +1,40 @@
 package rinex;
 
-import javax.swing.*;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import java.awt.*;
-import java.awt.event.*;
-import java.io.*;
-import java.util.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * Swing GUI for the RINEX position solver.
@@ -40,6 +68,12 @@ public class MainGUI extends JFrame {
         setSize(750, 620);
         setMinimumSize(new Dimension(600, 500));
         setLocationRelativeTo(null);
+
+        // Set window icon
+        java.net.URL iconURL = getClass().getResource("/icon.png");
+        if (iconURL != null) {
+            setIconImage(new javax.swing.ImageIcon(iconURL).getImage());
+        }
 
         fileChooser = new JFileChooser();
         fileChooser.setCurrentDirectory(new File(System.getProperty("user.home")));
@@ -282,19 +316,19 @@ public class MainGUI extends JFrame {
 
                 SwingUtilities.invokeAndWait(() -> {
                     JFileChooser saveChooser = new JFileChooser(obsFile.getParentFile());
-                    saveChooser.setSelectedFile(new File(
-                        obsFile.getName().replaceAll("\\.[^.]+$", "") + ".pos"));
+                    String baseName = obsFile.getName().replaceAll("\\.[^.]+$", "");
+                    saveChooser.setSelectedFile(new File(baseName + ".pos"));
                     saveChooser.setFileFilter(new FileNameExtensionFilter(
-                        "Position File (*.pos)", "pos"));
+                        "Position Files (*.pos + *.posc)", "pos"));
 
                     if (saveChooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-                        File outFile = saveChooser.getSelectedFile();
-                        if (!outFile.getName().contains(".")) {
-                            outFile = new File(outFile.getAbsolutePath() + ".pos");
-                        }
+                        File chosen = saveChooser.getSelectedFile();
+                        String base = chosen.getAbsolutePath().replaceAll("\\.[^.]+$", "");
                         try {
-                            writePositionFile(outFile, resultEpochs, results);
-                            log("\nPosition file saved to: " + outFile.getAbsolutePath());
+                            writeRtklibPos(base + ".pos", resultEpochs, results);
+                            writeCustomPos(base + ".posc", resultEpochs, results);
+                            log("\nRTKLIB file saved: " + base + ".pos");
+                            log("Custom file saved: " + base + ".posc");
                         } catch (IOException ex) {
                             log("\nERROR writing output: " + ex.getMessage());
                         }
@@ -318,10 +352,33 @@ public class MainGUI extends JFrame {
         System.out.println(msg);
     }
 
-    private void writePositionFile(File outFile, List<ObservationEpoch> epochs,
-                                    List<PositionSolver.PosResult> results) throws IOException {
-        try (PrintWriter pw = new PrintWriter(new FileWriter(outFile))) {
-            pw.println("% RINEX GNSS Position Solution");
+   private void writeRtklibPos(String path, List<ObservationEpoch> epochs,
+                                 List<PositionSolver.PosResult> results) throws IOException {
+        try (PrintWriter pw = new PrintWriter(new FileWriter(path))) {
+            pw.println("% program   : rinex.MainGUI");
+            pw.println("% solution  : Single");
+            pw.println("%  GPST                  latitude(deg) longitude(deg)  height(m)   Q  ns   sdn(m)   sde(m)   sdu(m)  sdne(m)  sdeu(m)  sdun(m) age(s)  ratio");
+
+            for (int i = 0; i < epochs.size(); i++) {
+                ObservationEpoch ep = epochs.get(i);
+                PositionSolver.PosResult p = results.get(i);
+
+                int Q = p.converged ? 5 : 0;
+                pw.printf("%04d/%02d/%02d %02d:%02d:%06.3f %14.9f %14.9f %10.4f %3d %3d %8.4f %8.4f %8.4f %8.4f %8.4f %8.4f %6.2f %8.1f%n",
+                    ep.year, ep.month, ep.day, ep.hour, ep.minute, ep.second,
+                    p.lat, p.lon, p.alt,
+                    Q, p.numSatsUsed,
+                    0.0, 0.0, 0.0,
+                    0.0, 0.0, 0.0,
+                    0.0, 0.0);
+            }
+        }
+    }
+
+    private void writeCustomPos(String path, List<ObservationEpoch> epochs,
+                                 List<PositionSolver.PosResult> results) throws IOException {
+        try (PrintWriter pw = new PrintWriter(new FileWriter(path))) {
+            pw.println("% RINEX GNSS Position Solution (Custom Format)");
             pw.println("% Generated by rinex.MainGUI");
             pw.println("%");
             pw.printf("%% Epochs: %d total, %d converged%n",

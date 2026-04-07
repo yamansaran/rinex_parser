@@ -37,6 +37,12 @@ application {
     mainClass = 'rinex.MainGUI'
 }
 
+tasks.named('jar') {
+    archiveBaseName = 'RINEXSolver'
+    archiveVersion = '1.1'
+    destinationDirectory = file("$buildDir/libs/jar")
+}
+
 tasks.named('test') {
     // Use JUnit Platform for unit tests.
     useJUnitPlatform()
@@ -52,5 +58,5 @@ jar {
 
 tasks.named('jar') {
     archiveBaseName = 'RINEXSolver'
-    archiveVersion = '1.0'
+    archiveVersion = '1.1'
 }
